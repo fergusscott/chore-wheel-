@@ -1,25 +1,29 @@
 # Chore Wheel
 
-A small app for rotating household chores. Define rooms and people, set a
-rotation order per room, and each week everyone gets emailed their
-assignments with a one-click "mark as done" link. Anyone who hasn't clicked
-it gets automatic reminder emails until they do (or until the next week's
-round starts).
+A small app for rotating household chores. Define rooms and people, group
+rooms into combinations and give each person their own rotation of
+combinations, and each week everyone gets emailed their assignments with a
+one-click "mark as done" link. Anyone who hasn't clicked it gets automatic
+reminder emails until they do (or until the next week's round starts).
 
 ## How it works
 
-- Each **room** has its own ordered list of **people** (the rotation). For
-  ISO week number `W`, the assignee is `rotation[W % rotation.length]` — so
-  rooms can have different numbers of people and rotate independently.
+- Each **person** has their own ordered list of **combinations** — a
+  combination is just a bundle of rooms (e.g. a 2-room bundle, a 4-room
+  bundle). For ISO week number `W`, that person's active combination is
+  `combinations[W % combinations.length]`, and they're responsible for
+  every room in it that week. Each person's list rotates independently, so
+  one person can be on a "2 rooms a week" track while another is on a
+  "4 rooms a week" track.
 - Once a week (on the day set in **Settings**), the app creates that week's
   assignments and emails each person their full task list.
 - Each task's email button links to `/api/complete/<token>`, which marks
   just that one assignment done. No login needed to use the link.
 - Anything still pending gets re-emailed every N days (also set in
   Settings) until it's marked done or the week ends.
-- The admin UI (`/`, `/people`, `/rooms`, `/settings`) is behind a single
-  shared password, since it lists real names/emails and can reconfigure
-  things.
+- The admin UI (`/`, `/people`, `/rooms`, `/combinations`, `/settings`) is
+  behind a single shared password, since it lists real names/emails and can
+  reconfigure things.
 
 ## One-time setup
 
@@ -50,7 +54,8 @@ npm run dev
 ```
 
 Visit `http://localhost:3000`, log in with `ADMIN_PASSWORD`, and add some
-people and rooms.
+people and rooms, then set up each person's combinations on the
+Combinations page.
 
 ## Deploying to Vercel
 

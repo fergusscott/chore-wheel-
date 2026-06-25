@@ -29,11 +29,11 @@ export async function createWeekCycleAndNotify(now: Date = new Date()): Promise<
     return { created: false, weekKey, assignmentCount: 0 };
   }
 
-  const rooms = await prisma.room.findMany({
+  const people = await prisma.person.findMany({
     include: {
-      rotation: {
+      combinations: {
         orderBy: { position: "asc" },
-        include: { person: true },
+        include: { rooms: { include: { room: true } } },
       },
     },
   });
@@ -44,28 +44,29 @@ export async function createWeekCycleAndNotify(now: Date = new Date()): Promise<
 
   const assignments: { roomName: string; personId: string; personName: string; personEmail: string; token: string }[] = [];
 
-  for (const room of rooms) {
-    const order = room.rotation.map((entry) => entry.person);
-    const assignee = assigneeForWeek(order, now);
-    if (!assignee) continue; // room has no one in its rotation yet
+  for (const person of people) {
+    const activeCombo = assigneeForWeek(person.combinations, now);
+    if (!activeCombo) continue; // no combinations configured for this person yet
 
-    const token = generateToken();
-    await prisma.assignment.create({
-      data: {
-        weekCycleId: weekCycle.id,
-        roomId: room.id,
-        personId: assignee.id,
+    for (const comboRoom of activeCombo.rooms) {
+      const token = generateToken();
+      await prisma.assignment.create({
+        data: {
+          weekCycleId: weekCycle.id,
+          roomId: comboRoom.roomId,
+          personId: person.id,
+          token,
+        },
+      });
+
+      assignments.push({
+        roomName: comboRoom.room.name,
+        personId: person.id,
+        personName: person.name,
+        personEmail: person.email,
         token,
-      },
-    });
-
-    assignments.push({
-      roomName: room.name,
-      personId: assignee.id,
-      personName: assignee.name,
-      personEmail: assignee.email,
-      token,
-    });
+      });
+    }
   }
 
   const byPerson = new Map<string, { name: string; email: string; items: AssignmentEmailItem[] }>();

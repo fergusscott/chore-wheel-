@@ -11,34 +11,45 @@ datasource db {
 }
 
 model Person {
-  id          String              @id @default(cuid())
-  name        String
-  email       String              @unique
-  createdAt   DateTime            @default(now())
-  rotations   RoomRotationEntry[]
-  assignments Assignment[]
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  createdAt    DateTime      @default(now())
+  combinations Combination[]
+  assignments  Assignment[]
 }
 
 model Room {
-  id        String              @id @default(cuid())
-  name      String
-  createdAt DateTime            @default(now())
-  rotation  RoomRotationEntry[]
-  assignments Assignment[]
+  id               String            @id @default(cuid())
+  name             String
+  createdAt        DateTime          @default(now())
+  combinationRooms CombinationRoom[]
+  assignments      Assignment[]
 }
 
-// Ordered rotation list of people for a room. For ISO week W, the assignee
-// is rotation[W % rotation.length] (ordered by `position`).
-model RoomRotationEntry {
-  id       String @id @default(cuid())
-  roomId   String
-  room     Room   @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  personId String
-  person   Person @relation(fields: [personId], references: [id], onDelete: Cascade)
-  position Int
+// A bundle of rooms that belongs to one person's personal rotation "track".
+// For ISO week W, that person's active bundle is combinations[W % combinations.length]
+// (ordered by `position`), and they get every room in it that week.
+model Combination {
+  id        String            @id @default(cuid())
+  personId  String
+  person    Person            @relation(fields: [personId], references: [id], onDelete: Cascade)
+  position  Int
+  createdAt DateTime          @default(now())
+  rooms     CombinationRoom[]
 
-  @@index([roomId])
   @@index([personId])
+}
+
+model CombinationRoom {
+  id            String      @id @default(cuid())
+  combinationId String
+  combination   Combination @relation(fields: [combinationId], references: [id], onDelete: Cascade)
+  roomId        String
+  room          Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([combinationId])
+  @@index([roomId])
 }
 
 // Singleton row holding app-wide configuration.

@@ -1,0 +1,86 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Person {
+  id          String              @id @default(cuid())
+  name        String
+  email       String              @unique
+  createdAt   DateTime            @default(now())
+  rotations   RoomRotationEntry[]
+  assignments Assignment[]
+}
+
+model Room {
+  id        String              @id @default(cuid())
+  name      String
+  createdAt DateTime            @default(now())
+  rotation  RoomRotationEntry[]
+  assignments Assignment[]
+}
+
+// Ordered rotation list of people for a room. For ISO week W, the assignee
+// is rotation[W % rotation.length] (ordered by `position`).
+model RoomRotationEntry {
+  id       String @id @default(cuid())
+  roomId   String
+  room     Room   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  personId String
+  person   Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+  position Int
+
+  @@index([roomId])
+  @@index([personId])
+}
+
+// Singleton row holding app-wide configuration.
+model Settings {
+  id                   String @id @default("settings")
+  sendDay              Int    @default(1) // 0 = Sunday ... 6 = Saturday
+  reminderIntervalDays Int    @default(2)
+  timeZone             String @default("America/New_York")
+}
+
+// One row per calendar week a round of assignments was generated for.
+// weekKey (e.g. "2026-W26") is the idempotency guard so cron never
+// double-creates a week.
+model WeekCycle {
+  id          String       @id @default(cuid())
+  weekKey     String       @unique
+  startDate   DateTime
+  createdAt   DateTime     @default(now())
+  assignments Assignment[]
+}
+
+enum AssignmentStatus {
+  PENDING
+  DONE
+}
+
+model Assignment {
+  id                 String           @id @default(cuid())
+  weekCycleId        String
+  weekCycle          WeekCycle        @relation(fields: [weekCycleId], references: [id], onDelete: Cascade)
+  roomId             String
+  room               Room             @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  personId           String
+  person             Person           @relation(fields: [personId], references: [id], onDelete: Cascade)
+  status             AssignmentStatus @default(PENDING)
+  token              String           @unique
+  createdAt          DateTime         @default(now())
+  completedAt        DateTime?
+  lastReminderSentAt DateTime?
+  remindersSentCount Int              @default(0)
+
+  @@unique([weekCycleId, roomId])
+  @@index([personId])
+  @@index([status])
+}
